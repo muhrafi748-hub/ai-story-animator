@@ -1,80 +1,66 @@
+
 export async function onRequestPost({ request, env }) {
   try {
     if (!env.AI) {
-      return Response.json({
-        success: false,
-        error: "Workers AI belum terhubung. Periksa binding AI."
-      }, { status: 500 });
+      throw new Error("Binding AI belum terhubung.");
     }
 
     const body = await request.json();
-
     const script = String(body.script || "").trim();
-    const title = String(body.title || "Cerita").slice(0, 200);
-    const style = String(body.style || "3D Cartoon Low Poly");
-    const format = String(body.format || "9:16");
-    const duration = Number(body.duration || 180);
 
-    if (!script || script.length > 12000) {
-      return Response.json({
-        success: false,
-        error: "Skrip kosong atau terlalu panjang."
-      }, { status: 400 });
+    if (!script) {
+      throw new Error("Masukkan cerita terlebih dahulu.");
     }
 
     const prompt = `
-Kamu adalah sutradara animasi profesional.
+Buat rancangan animasi cerita berbahasa Indonesia.
 
-Judul cerita: ${title}
-Gaya visual: ${style}
-Format video: ${format}
-Durasi target: ${duration} detik.
+Judul: ${body.title || "Cerita"}
+Gaya: ${body.style || "3D Cartoon Low Poly"}
+Format: ${body.format || "9:16"}
+Durasi: ${body.duration || 180} detik.
 
-Skrip:
+Cerita:
 ${script}
 
-Buat rancangan adegan animasi secara berurutan.
-Untuk setiap adegan sertakan:
-- Nomor adegan dan durasi
-- Narasi
-- Deskripsi visual
-- Prompt gambar yang terperinci
+Bagi cerita menjadi beberapa adegan berurutan.
+Untuk setiap adegan tuliskan:
+1. Durasi.
+2. Narasi.
+3. Deskripsi visual.
+4. Prompt gambar.
 
-Pertahankan karakter, wajah, pakaian, dan gaya visual
-agar konsisten dari awal sampai akhir cerita.
-
-Gunakan bahasa Indonesia dan jangan mengubah alur cerita.
+Jaga konsistensi karakter, wajah, dan pakaian.
 `;
 
     const result = await env.AI.run(
       "@cf/google/gemma-4-26b-a4b-it",
       {
         messages: [
-          {
-            role: "user",
-            content: prompt
-          }
+          { role: "user", content: prompt }
         ],
-        max_tokens: 6000
+        max_completion_tokens: 3000,
+        chat_template_kwargs: {
+          enable_thinking: false
+        }
       }
     );
 
-    const answer = result.response || result.output_text || "";
-
-    if (!answer) {
-      throw new Error("AI tidak memberikan hasil.");
-    }
+    const answer =
+      result?.choices?.[0]?.message?.content ||
+      result?.response ||
+      result?.output_text ||
+      "";
 
     return Response.json({
       success: true,
-      scenes: answer
+      scenes: answer || JSON.stringify(result)
     });
 
   } catch (error) {
     return Response.json({
       success: false,
-      error: error.message || "Terjadi kesalahan AI."
+      error: String(error.message || error)
     }, { status: 500 });
   }
 }
-
