@@ -16,19 +16,20 @@ textarea,input,select{width:100%;padding:13px;border:1px solid #49605e;border-ra
 textarea{min-height:150px;resize:vertical}
 button{background:#70c9a4;color:#10251e;border:0;border-radius:9px;padding:13px 17px;font-size:15px;font-weight:bold;cursor:pointer;margin-top:12px}
 button:disabled{opacity:.5;cursor:wait}
-button.secondary{background:#344b55;color:white}
 .small{font-size:13px;color:#b9c9c5}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
 img{width:100%;border-radius:12px;margin-top:15px}
 .scene-card{background:#10212a;padding:14px;border-radius:12px;margin-top:15px}
 .scene-card h3{color:#8de0bd}
 .scene-card a{display:block;text-align:center;margin-top:12px;color:#8de0bd;font-weight:bold}
+audio{width:100%;margin-top:12px}
 </style>
 </head>
 <body>
 <div class="container">
+
 <h1>🎬 AI STORY ANIMATOR</h1>
-<p class="subtitle">Ubah cerita menjadi rancangan dan gambar AI</p>
+<p class="subtitle">Ubah cerita menjadi rancangan, gambar, dan suara AI</p>
 
 <div class="panel">
 <label>Judul cerita</label>
@@ -65,28 +66,36 @@ img{width:100%;border-radius:12px;margin-top:15px}
 
 <div class="panel">
 <h2>🖼️ GENERATE GAMBAR AI</h2>
-<p class="small">Buat gambar dari prompt setiap adegan.</p>
-
+<p class="small">Masukkan prompt visual adegan yang ingin dibuat.</p>
 <label>Prompt gambar manual</label>
 <textarea id="prompt" placeholder="Masukkan prompt gambar..."></textarea>
-
 <button id="generate" onclick="generateGambar()" style="width:100%">🎨 GENERATE GAMBAR AI</button>
-
 <div id="statusGambar" class="small"></div>
 <div id="hasilGambar"></div>
 </div>
 
 <div class="panel">
 <h2>🎞️ GAMBAR SEMUA ADEGAN</h2>
-<p class="small">Gambar dibuat satu per satu berdasarkan prompt dalam rancangan AI.</p>
+<p class="small">Gambar dibuat satu per satu berdasarkan rancangan AI.</p>
 <button id="buatSemua" onclick="buatSemuaGambar()" style="width:100%">✨ BUAT SEMUA GAMBAR ADEGAN</button>
 <div id="statusSemua" class="small"></div>
 <div id="semuaGambar"></div>
 </div>
+
+<div class="panel">
+<h2>🎙️ SUARA NARASI AI</h2>
+<p class="small">Ubah teks cerita menjadi suara bahasa Indonesia.</p>
+<button id="buatSuara" onclick="buatSuara()" style="width:100%">🎙️ BUAT SUARA NARASI</button>
+<div id="statusSuara" class="small"></div>
+<audio id="audioNarasi" controls></audio>
+<a id="downloadSuara" style="display:none;color:#8de0bd;margin-top:12px" download="narasi.mp3">⬇️ UNDUH SUARA MP3</a>
+</div>
+
 </div>
 
 <script>
 let teksRancangan = "";
+let urlSuara = "";
 
 async function buatAdegan(){
 const judul=document.getElementById("judul").value.trim();
@@ -118,15 +127,12 @@ teksRancangan=typeof data.scenes==="string"?data.scenes:JSON.stringify(data.scen
 hasil.innerHTML="";
 const panel=document.createElement("div");
 panel.className="panel";
-
 const heading=document.createElement("h2");
 heading.textContent="🎬 "+(judul||"Hasil Rancangan AI");
 panel.appendChild(heading);
-
 const output=document.createElement("pre");
 output.textContent=teksRancangan;
 panel.appendChild(output);
-
 const salin=document.createElement("button");
 salin.textContent="Salin hasil AI";
 salin.onclick=()=>navigator.clipboard.writeText(output.textContent).then(()=>alert("Berhasil disalin!"));
@@ -150,14 +156,9 @@ method:"POST",
 headers:{"Content-Type":"application/json"},
 body:JSON.stringify({prompt:prompt})
 });
-
 const data=await response.json();
-
-if(!response.ok||!data.success){
-throw new Error(data.error||"Gagal membuat gambar.");
-}
+if(!response.ok||!data.success)throw new Error(data.error||"Gagal membuat gambar.");
 if(!data.image)throw new Error("Gambar tidak ditemukan.");
-
 return data.image;
 }
 
@@ -191,7 +192,6 @@ const img=document.createElement("img");
 img.src=src;
 img.alt="Hasil gambar AI";
 tempat.appendChild(img);
-
 const download=document.createElement("a");
 download.href=src;
 download.download=nama;
@@ -202,29 +202,14 @@ tempat.appendChild(download);
 function ambilPromptAdegan(teks){
 const bagian=teks.split(/ADEGAN\s+\d+/i);
 const daftar=[];
-
 for(let i=1;i<bagian.length;i++){
-const blok=bagian[i];
-
-const cocok=blok.match(
-/Prompt gambar\s*:\s*([\s\S]*?)(?=\n\s*(?:\*\*)?(?:Durasi|Narasi|Deskripsi visual|ADEGAN)\s*:?\s*|$)/i
-);
-
+const cocok=bagian[i].match(/Prompt gambar\s*:\s*([\s\S]*?)(?=\n\s*(?:\*\*)?(?:Durasi|Narasi|Deskripsi visual|ADEGAN)\s*:?\s*|$)/i);
 if(cocok){
-let prompt=cocok[1]
-.replace(/\*/g,"")
-.trim();
-
-if(prompt.length>2048){
-prompt=prompt.slice(0,2048);
-}
-
-if(prompt.length>10){
-daftar.push(prompt);
+let prompt=cocok[1].replace(/\*/g,"").trim();
+if(prompt.length>2048)prompt=prompt.slice(0,2048);
+if(prompt.length>10)daftar.push(prompt);
 }
 }
-}
-
 return daftar;
 }
 
@@ -237,37 +222,29 @@ if(!teksRancangan){
 alert("Buat rancangan adegan terlebih dahulu!");
 return;
 }
-
 const daftar=ambilPromptAdegan(teksRancangan);
-
 if(daftar.length===0){
-alert("Prompt gambar tidak ditemukan. Pastikan hasil AI memiliki tulisan Prompt gambar: pada setiap adegan.");
+alert("Prompt gambar tidak ditemukan dalam rancangan AI.");
 return;
 }
-
 if(!confirm("AI akan membuat "+daftar.length+" gambar secara berurutan. Lanjutkan?"))return;
 
 tombol.disabled=true;
 tempat.innerHTML="";
-
 let berhasil=0;
 let gagal=0;
 
 for(let i=0;i<daftar.length;i++){
 const kartu=document.createElement("div");
 kartu.className="scene-card";
-
 const judul=document.createElement("h3");
 judul.textContent="ADEGAN "+(i+1);
 kartu.appendChild(judul);
-
 const info=document.createElement("p");
 info.className="small";
 info.textContent="⏳ Sedang membuat gambar...";
 kartu.appendChild(info);
-
 tempat.appendChild(kartu);
-
 status.textContent="Membuat gambar "+(i+1)+" dari "+daftar.length+"...";
 
 try{
@@ -280,10 +257,59 @@ info.textContent="❌ Gagal: "+error.message;
 gagal++;
 }
 }
-
 status.textContent="Selesai! Berhasil: "+berhasil+" gambar. Gagal: "+gagal+" gambar.";
 tombol.disabled=false;
 tombol.textContent="✨ BUAT SEMUA GAMBAR ADEGAN";
+}
+
+async function buatSuara(){
+const teks=document.getElementById("skrip").value.trim();
+const tombol=document.getElementById("buatSuara");
+const status=document.getElementById("statusSuara");
+const audio=document.getElementById("audioNarasi");
+const download=document.getElementById("downloadSuara");
+
+if(!teks){
+alert("Masukkan skrip cerita terlebih dahulu!");
+return;
+}
+
+tombol.disabled=true;
+download.style.display="none";
+status.textContent="⏳ Membuat suara AI...";
+
+try{
+const bagian=teks.match(/[\s\S]{1,450}/g);
+const hasilAudio=[];
+
+for(let i=0;i<bagian.length;i++){
+status.textContent="Membuat suara "+(i+1)+" dari "+bagian.length+"...";
+const response=await fetch("/api/speak",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({text:bagian[i]})
+});
+if(!response.ok){
+const pesan=await response.text();
+throw new Error(pesan||"Layanan suara gagal.");
+}
+hasilAudio.push(await response.blob());
+}
+
+const fileSuara=new Blob(hasilAudio,{type:"audio/mpeg"});
+if(urlSuara)URL.revokeObjectURL(urlSuara);
+urlSuara=URL.createObjectURL(fileSuara);
+audio.src=urlSuara;
+download.href=urlSuara;
+download.style.display="block";
+status.textContent="✅ Suara selesai dibuat! Silakan putar atau unduh MP3.";
+
+}catch(error){
+status.textContent="GAGAL: "+error.message;
+}finally{
+tombol.disabled=false;
+tombol.textContent="🎙️ BUAT SUARA NARASI";
+}
 }
 </script>
 </body>
