@@ -12,26 +12,27 @@ h1{color:#8de0bd;text-align:center}
 .subtitle{text-align:center;color:#b5c6c2}
 .panel{background:#1b2b35;padding:18px;border-radius:15px;margin-top:18px}
 label{display:block;margin:14px 0 7px}
-textarea,select,input{width:100%;padding:13px;border:1px solid #49605e;border-radius:9px;background:#10212a;color:white;font-size:15px}
-textarea{min-height:180px;resize:vertical}
+textarea,input,select{width:100%;padding:13px;border:1px solid #49605e;border-radius:9px;background:#10212a;color:white;font-size:15px}
+textarea{min-height:150px;resize:vertical}
 button{background:#70c9a4;color:#10251e;border:0;border-radius:9px;padding:13px 17px;font-size:15px;font-weight:bold;cursor:pointer;margin-top:12px}
 button:disabled{opacity:.5;cursor:wait}
 button.secondary{background:#344b55;color:white}
 .small{font-size:13px;color:#b9c9c5}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:Arial,sans-serif;line-height:1.6}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+img{width:100%;border-radius:12px;margin-top:15px}
 </style>
 </head>
 <body>
 <div class="container">
 <h1>🎬 AI STORY ANIMATOR</h1>
-<p class="subtitle">Ubah skrip cerita menjadi rancangan animasi dengan AI</p>
+<p class="subtitle">Ubah cerita menjadi rancangan dan gambar AI</p>
 
 <div class="panel">
 <label>Judul cerita</label>
 <input id="judul" placeholder="Masukkan judul cerita">
 
 <label>Masukkan seluruh skrip cerita</label>
-<textarea id="skrip" placeholder="Tempel skrip cerita kamu di sini..."></textarea>
+<textarea id="skrip" placeholder="Tempel skrip cerita..."></textarea>
 
 <label>Gaya animasi</label>
 <select id="gaya">
@@ -54,12 +55,23 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:Arial,sans-serif;lin
 <option value="300">5 menit</option>
 </select>
 
-<button id="buat" onclick="buatAdegan()" style="width:100%">
-✨ BUAT RANCANGAN ADEGAN
-</button>
+<button id="buat" onclick="buatAdegan()" style="width:100%">✨ BUAT RANCANGAN ADEGAN</button>
 </div>
 
 <div id="hasil"></div>
+
+<div class="panel">
+<h2>🖼️ GENERATE GAMBAR AI</h2>
+<p class="small">Masukkan prompt visual adegan yang ingin dibuat menjadi gambar.</p>
+
+<label>Prompt gambar</label>
+<textarea id="prompt" placeholder="Contoh: 3D low poly, Budi penjual bakso, pria Indonesia memakai kaos putih dan celemek hijau, berdiri di desa yang indah, cinematic lighting..."></textarea>
+
+<button id="generate" onclick="generateGambar()" style="width:100%">🎨 GENERATE GAMBAR AI</button>
+
+<div id="statusGambar" class="small"></div>
+<div id="hasilGambar"></div>
+</div>
 </div>
 
 <script>
@@ -72,74 +84,85 @@ const durasi=document.getElementById("durasi").value;
 const hasil=document.getElementById("hasil");
 const tombol=document.getElementById("buat");
 
-if(!skrip){
-alert("Masukkan skrip cerita terlebih dahulu!");
-return;
-}
-
-if(skrip.length>12000){
-alert("Skrip terlalu panjang. Maksimal 12.000 karakter.");
-return;
-}
+if(!skrip){alert("Masukkan skrip cerita!");return;}
+if(skrip.length>12000){alert("Skrip maksimal 12.000 karakter.");return;}
 
 tombol.disabled=true;
 tombol.textContent="⏳ AI sedang bekerja...";
-hasil.textContent="Menghubungkan ke AI Cloudflare...";
+hasil.textContent="Menghubungkan ke AI...";
 
 try{
 const response=await fetch("/api/scenes",{
 method:"POST",
 headers:{"Content-Type":"application/json"},
-body:JSON.stringify({
-title:judul,
-script:skrip,
-style:gaya,
-format:format,
-duration:durasi
-})
+body:JSON.stringify({title:judul,script:skrip,style:gaya,format:format,duration:durasi})
 });
-
 const data=await response.json();
-
-if(!response.ok||!data.success){
-throw new Error(data.error||"AI gagal membuat adegan.");
-}
+if(!response.ok||!data.success)throw new Error(data.error||"AI gagal.");
 
 hasil.innerHTML="";
 const panel=document.createElement("div");
 panel.className="panel";
-
 const heading=document.createElement("h2");
 heading.textContent="🎬 "+(judul||"Hasil Rancangan AI");
 panel.appendChild(heading);
-
-const info=document.createElement("p");
-info.className="small";
-info.textContent="Gaya: "+gaya+" | Format: "+format+" | Durasi target: "+(Number(durasi)/60)+" menit";
-panel.appendChild(info);
-
 const output=document.createElement("pre");
 output.textContent=typeof data.scenes==="string"?data.scenes:JSON.stringify(data.scenes,null,2);
 panel.appendChild(output);
 
 const salin=document.createElement("button");
 salin.textContent="Salin hasil AI";
-salin.onclick=async()=>{
-try{
-await navigator.clipboard.writeText(output.textContent);
-alert("Hasil berhasil disalin!");
-}catch(e){
-alert("Silakan salin hasil secara manual.");
-}
-};
+salin.onclick=()=>navigator.clipboard.writeText(output.textContent).then(()=>alert("Berhasil disalin!"));
 panel.appendChild(salin);
 hasil.appendChild(panel);
-
 }catch(error){
 hasil.textContent="GAGAL: "+error.message;
 }finally{
 tombol.disabled=false;
 tombol.textContent="✨ BUAT RANCANGAN ADEGAN";
+}
+}
+
+async function generateGambar(){
+const prompt=document.getElementById("prompt").value.trim();
+const tombol=document.getElementById("generate");
+const status=document.getElementById("statusGambar");
+const hasil=document.getElementById("hasilGambar");
+
+if(!prompt){alert("Masukkan prompt gambar terlebih dahulu.");return;}
+if(prompt.length>2048){alert("Prompt maksimal 2048 karakter.");return;}
+
+tombol.disabled=true;
+status.textContent="⏳ AI sedang membuat gambar...";
+hasil.innerHTML="";
+
+try{
+const response=await fetch("/api/image",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({prompt:prompt})
+});
+const data=await response.json();
+if(!response.ok||!data.success)throw new Error(data.error||"Gagal membuat gambar.");
+if(!data.image)throw new Error("Gambar tidak ditemukan.");
+
+const img=document.createElement("img");
+img.src=data.image;
+img.alt="Hasil gambar AI";
+hasil.appendChild(img);
+
+const download=document.createElement("a");
+download.href=data.image;
+download.download="gambar-ai.jpg";
+download.textContent="⬇️ SIMPAN GAMBAR";
+download.style="display:block;text-align:center;margin-top:15px;color:#8de0bd;font-weight:bold";
+hasil.appendChild(download);
+status.textContent="✅ Gambar berhasil dibuat!";
+}catch(error){
+status.textContent="GAGAL: "+error.message;
+}finally{
+tombol.disabled=false;
+tombol.textContent="🎨 GENERATE GAMBAR AI";
 }
 }
 </script>
