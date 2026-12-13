@@ -39,24 +39,24 @@ Gunakan bahasa Indonesia.
       {
         messages: [
           { role: "user", content: prompt }
-        ]
+        ],
+        max_completion_tokens: 3000,
+        chat_template_kwargs: {
+          enable_thinking: false
+        }
       }
     );
 
-    let answer;
+    const answer =
+      result?.choices?.[0]?.message?.content ??
+      result?.response ??
+      result?.output_text;
 
-    if (typeof result === "string") {
-      answer = result;
-    } else {
-      answer =
-        result?.response ??
-        result?.output_text ??
-        result?.choices?.[0]?.message?.content ??
-        JSON.stringify(result);
-    }
-
-    if (!answer) {
-      throw new Error("Respons AI kosong.");
+    if (typeof answer !== "string" || !answer.trim()) {
+      throw new Error(
+        "Teks AI kosong. Properti respons: " +
+        Object.keys(result || {}).join(", ")
+      );
     }
 
     return Response.json({
