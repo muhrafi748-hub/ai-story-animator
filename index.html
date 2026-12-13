@@ -20,6 +20,9 @@ button.secondary{background:#344b55;color:white}
 .small{font-size:13px;color:#b9c9c5}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
 img{width:100%;border-radius:12px;margin-top:15px}
+.scene-card{background:#10212a;padding:14px;border-radius:12px;margin-top:15px}
+.scene-card h3{color:#8de0bd}
+.scene-card a{display:block;text-align:center;margin-top:12px;color:#8de0bd;font-weight:bold}
 </style>
 </head>
 <body>
@@ -62,19 +65,29 @@ img{width:100%;border-radius:12px;margin-top:15px}
 
 <div class="panel">
 <h2>🖼️ GENERATE GAMBAR AI</h2>
-<p class="small">Masukkan prompt visual adegan yang ingin dibuat menjadi gambar.</p>
+<p class="small">Buat gambar dari prompt setiap adegan.</p>
 
-<label>Prompt gambar</label>
-<textarea id="prompt" placeholder="Contoh: 3D low poly, Budi penjual bakso, pria Indonesia memakai kaos putih dan celemek hijau, berdiri di desa yang indah, cinematic lighting..."></textarea>
+<label>Prompt gambar manual</label>
+<textarea id="prompt" placeholder="Masukkan prompt gambar..."></textarea>
 
 <button id="generate" onclick="generateGambar()" style="width:100%">🎨 GENERATE GAMBAR AI</button>
 
 <div id="statusGambar" class="small"></div>
 <div id="hasilGambar"></div>
 </div>
+
+<div class="panel">
+<h2>🎞️ GAMBAR SEMUA ADEGAN</h2>
+<p class="small">Gambar dibuat satu per satu berdasarkan prompt dalam rancangan AI.</p>
+<button id="buatSemua" onclick="buatSemuaGambar()" style="width:100%">✨ BUAT SEMUA GAMBAR ADEGAN</button>
+<div id="statusSemua" class="small"></div>
+<div id="semuaGambar"></div>
+</div>
 </div>
 
 <script>
+let teksRancangan = "";
+
 async function buatAdegan(){
 const judul=document.getElementById("judul").value.trim();
 const skrip=document.getElementById("skrip").value.trim();
@@ -100,14 +113,18 @@ body:JSON.stringify({title:judul,script:skrip,style:gaya,format:format,duration:
 const data=await response.json();
 if(!response.ok||!data.success)throw new Error(data.error||"AI gagal.");
 
+teksRancangan=typeof data.scenes==="string"?data.scenes:JSON.stringify(data.scenes,null,2);
+
 hasil.innerHTML="";
 const panel=document.createElement("div");
 panel.className="panel";
+
 const heading=document.createElement("h2");
 heading.textContent="🎬 "+(judul||"Hasil Rancangan AI");
 panel.appendChild(heading);
+
 const output=document.createElement("pre");
-output.textContent=typeof data.scenes==="string"?data.scenes:JSON.stringify(data.scenes,null,2);
+output.textContent=teksRancangan;
 panel.appendChild(output);
 
 const salin=document.createElement("button");
@@ -115,12 +132,33 @@ salin.textContent="Salin hasil AI";
 salin.onclick=()=>navigator.clipboard.writeText(output.textContent).then(()=>alert("Berhasil disalin!"));
 panel.appendChild(salin);
 hasil.appendChild(panel);
+
+document.getElementById("semuaGambar").innerHTML="";
+document.getElementById("statusSemua").textContent="Rancangan siap dibuat gambarnya.";
+
 }catch(error){
 hasil.textContent="GAGAL: "+error.message;
 }finally{
 tombol.disabled=false;
 tombol.textContent="✨ BUAT RANCANGAN ADEGAN";
 }
+}
+
+async function kirimPrompt(prompt){
+const response=await fetch("/api/image",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({prompt:prompt})
+});
+
+const data=await response.json();
+
+if(!response.ok||!data.success){
+throw new Error(data.error||"Gagal membuat gambar.");
+}
+if(!data.image)throw new Error("Gambar tidak ditemukan.");
+
+return data.image;
 }
 
 async function generateGambar(){
@@ -137,26 +175,8 @@ status.textContent="⏳ AI sedang membuat gambar...";
 hasil.innerHTML="";
 
 try{
-const response=await fetch("/api/image",{
-method:"POST",
-headers:{"Content-Type":"application/json"},
-body:JSON.stringify({prompt:prompt})
-});
-const data=await response.json();
-if(!response.ok||!data.success)throw new Error(data.error||"Gagal membuat gambar.");
-if(!data.image)throw new Error("Gambar tidak ditemukan.");
-
-const img=document.createElement("img");
-img.src=data.image;
-img.alt="Hasil gambar AI";
-hasil.appendChild(img);
-
-const download=document.createElement("a");
-download.href=data.image;
-download.download="gambar-ai.jpg";
-download.textContent="⬇️ SIMPAN GAMBAR";
-download.style="display:block;text-align:center;margin-top:15px;color:#8de0bd;font-weight:bold";
-hasil.appendChild(download);
+const gambar=await kirimPrompt(prompt);
+tampilkanGambar(gambar,hasil,"gambar-ai.jpg");
 status.textContent="✅ Gambar berhasil dibuat!";
 }catch(error){
 status.textContent="GAGAL: "+error.message;
@@ -164,6 +184,106 @@ status.textContent="GAGAL: "+error.message;
 tombol.disabled=false;
 tombol.textContent="🎨 GENERATE GAMBAR AI";
 }
+}
+
+function tampilkanGambar(src,tempat,nama){
+const img=document.createElement("img");
+img.src=src;
+img.alt="Hasil gambar AI";
+tempat.appendChild(img);
+
+const download=document.createElement("a");
+download.href=src;
+download.download=nama;
+download.textContent="⬇️ SIMPAN GAMBAR";
+tempat.appendChild(download);
+}
+
+function ambilPromptAdegan(teks){
+const bagian=teks.split(/ADEGAN\s+\d+/i);
+const daftar=[];
+
+for(let i=1;i<bagian.length;i++){
+const blok=bagian[i];
+
+const cocok=blok.match(
+/Prompt gambar\s*:\s*([\s\S]*?)(?=\n\s*(?:\*\*)?(?:Durasi|Narasi|Deskripsi visual|ADEGAN)\s*:?\s*|$)/i
+);
+
+if(cocok){
+let prompt=cocok[1]
+.replace(/\*/g,"")
+.trim();
+
+if(prompt.length>2048){
+prompt=prompt.slice(0,2048);
+}
+
+if(prompt.length>10){
+daftar.push(prompt);
+}
+}
+}
+
+return daftar;
+}
+
+async function buatSemuaGambar(){
+const tombol=document.getElementById("buatSemua");
+const status=document.getElementById("statusSemua");
+const tempat=document.getElementById("semuaGambar");
+
+if(!teksRancangan){
+alert("Buat rancangan adegan terlebih dahulu!");
+return;
+}
+
+const daftar=ambilPromptAdegan(teksRancangan);
+
+if(daftar.length===0){
+alert("Prompt gambar tidak ditemukan. Pastikan hasil AI memiliki tulisan Prompt gambar: pada setiap adegan.");
+return;
+}
+
+if(!confirm("AI akan membuat "+daftar.length+" gambar secara berurutan. Lanjutkan?"))return;
+
+tombol.disabled=true;
+tempat.innerHTML="";
+
+let berhasil=0;
+let gagal=0;
+
+for(let i=0;i<daftar.length;i++){
+const kartu=document.createElement("div");
+kartu.className="scene-card";
+
+const judul=document.createElement("h3");
+judul.textContent="ADEGAN "+(i+1);
+kartu.appendChild(judul);
+
+const info=document.createElement("p");
+info.className="small";
+info.textContent="⏳ Sedang membuat gambar...";
+kartu.appendChild(info);
+
+tempat.appendChild(kartu);
+
+status.textContent="Membuat gambar "+(i+1)+" dari "+daftar.length+"...";
+
+try{
+const gambar=await kirimPrompt(daftar[i]);
+tampilkanGambar(gambar,kartu,"adegan-"+(i+1)+".jpg");
+info.textContent="✅ Gambar berhasil dibuat.";
+berhasil++;
+}catch(error){
+info.textContent="❌ Gagal: "+error.message;
+gagal++;
+}
+}
+
+status.textContent="Selesai! Berhasil: "+berhasil+" gambar. Gagal: "+gagal+" gambar.";
+tombol.disabled=false;
+tombol.textContent="✨ BUAT SEMUA GAMBAR ADEGAN";
 }
 </script>
 </body>
