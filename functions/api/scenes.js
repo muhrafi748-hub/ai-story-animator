@@ -1,4 +1,3 @@
-
 export async function onRequestPost({ request, env }) {
   try {
     if (!env.AI) {
@@ -13,24 +12,47 @@ export async function onRequestPost({ request, env }) {
     }
 
     const prompt = `
-Buat rancangan animasi cerita berbahasa Indonesia.
+Buat rancangan animasi cerita 3D kartun berbahasa Indonesia.
 
 Judul: ${body.title || "Cerita"}
-Gaya: ${body.style || "3D Cartoon Low Poly"}
-Format: ${body.format || "9:16"}
+Gaya: ${body.style || "3D Cartoon"}
+Format: 9:16 vertikal
 Durasi: ${body.duration || 180} detik.
 
-Cerita:
+CERITA:
 ${script}
 
-Bagi cerita menjadi beberapa adegan berurutan.
-Untuk setiap adegan tuliskan:
-1. Durasi.
-2. Narasi.
-3. Deskripsi visual.
-4. Prompt gambar.
+Bagi cerita menjadi 5 sampai 10 adegan berurutan.
 
-Jaga konsistensi karakter, wajah, dan pakaian.
+ATURAN PENTING:
+- Pertahankan karakter yang sama di semua adegan.
+- Wajah, rambut, pakaian, dan warna karakter tidak boleh berubah.
+- Gunakan suasana dan lingkungan yang konsisten.
+- Setiap adegan harus memiliki visual yang jelas.
+- Buat prompt gambar dalam bahasa Inggris agar mudah digunakan AI gambar.
+- Gunakan gaya animasi 3D kartun berkualitas tinggi.
+
+FORMAT HASIL:
+
+JUDUL CERITA:
+
+DESKRIPSI KARAKTER UTAMA:
+
+ADEGAN 1:
+Durasi:
+Narasi:
+Deskripsi visual:
+Prompt gambar:
+
+ADEGAN 2:
+Durasi:
+Narasi:
+Deskripsi visual:
+Prompt gambar:
+
+Lanjutkan sampai cerita selesai.
+
+Pastikan setiap prompt gambar mengulang ciri fisik dan pakaian karakter agar tampil konsisten.
 `;
 
     const result = await env.AI.run(
@@ -60,7 +82,7 @@ Jaga konsistensi karakter, wajah, dan pakaian.
   } catch (error) {
     return Response.json({
       success: false,
-      error: String(error.message || error)
+      error: error.message || "Terjadi kesalahan."
     }, { status: 500 });
   }
 }
