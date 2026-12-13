@@ -6,192 +6,142 @@
 <title>AI Story Animator</title>
 <style>
 *{box-sizing:border-box}
-body{
-  margin:0;
-  font-family:Arial,sans-serif;
-  background:#101b24;
-  color:#fff;
-  padding:20px;
-}
+body{margin:0;padding:20px;font-family:Arial,sans-serif;background:#101b24;color:#fff}
 .container{max-width:750px;margin:auto}
 h1{color:#8de0bd;text-align:center}
 .subtitle{text-align:center;color:#b5c6c2}
-.panel{
-  background:#1b2b35;
-  padding:18px;
-  border-radius:15px;
-  margin-top:18px;
-}
+.panel{background:#1b2b35;padding:18px;border-radius:15px;margin-top:18px}
 label{display:block;margin:14px 0 7px}
-textarea,select,input{
-  width:100%;
-  padding:13px;
-  border:1px solid #49605e;
-  border-radius:9px;
-  background:#10212a;
-  color:white;
-  font-size:15px;
-}
+textarea,select,input{width:100%;padding:13px;border:1px solid #49605e;border-radius:9px;background:#10212a;color:white;font-size:15px}
 textarea{min-height:180px;resize:vertical}
-button{
-  background:#70c9a4;
-  color:#10251e;
-  border:0;
-  border-radius:9px;
-  padding:13px 17px;
-  font-size:15px;
-  font-weight:bold;
-  cursor:pointer;
-  margin-top:12px;
-}
+button{background:#70c9a4;color:#10251e;border:0;border-radius:9px;padding:13px 17px;font-size:15px;font-weight:bold;cursor:pointer;margin-top:12px}
+button:disabled{opacity:.5;cursor:wait}
 button.secondary{background:#344b55;color:white}
-.scene{
-  background:#263943;
-  padding:15px;
-  border-radius:12px;
-  margin-top:12px;
-  overflow-wrap:anywhere;
-}
-.scene h3{color:#8de0bd;margin-top:0}
 .small{font-size:13px;color:#b9c9c5}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:Arial,sans-serif;line-height:1.6}
 </style>
 </head>
 <body>
 <div class="container">
-  <h1>🎬 AI STORY ANIMATOR</h1>
-  <p class="subtitle">Ubah skrip cerita menjadi rancangan animasi</p>
+<h1>🎬 AI STORY ANIMATOR</h1>
+<p class="subtitle">Ubah skrip cerita menjadi rancangan animasi dengan AI</p>
 
-  <div class="panel">
-    <label>Judul cerita</label>
-    <input id="judul" placeholder="Masukkan judul cerita">
+<div class="panel">
+<label>Judul cerita</label>
+<input id="judul" placeholder="Masukkan judul cerita">
 
-    <label>Masukkan seluruh skrip cerita</label>
-    <textarea id="skrip" placeholder="Tempel skrip cerita kamu di sini..."></textarea>
+<label>Masukkan seluruh skrip cerita</label>
+<textarea id="skrip" placeholder="Tempel skrip cerita kamu di sini..."></textarea>
 
-    <label>Gaya animasi</label>
-    <select id="gaya">
-      <option>3D Cartoon Low Poly</option>
-      <option>3D Cartoon Cinematic</option>
-      <option>Anime 3D</option>
-      <option>2D Cartoon</option>
-    </select>
+<label>Gaya animasi</label>
+<select id="gaya">
+<option>3D Cartoon Low Poly</option>
+<option>3D Cartoon Cinematic</option>
+<option>Anime 3D</option>
+<option>2D Cartoon</option>
+</select>
 
-    <label>Format video</label>
-    <select id="format">
-      <option value="9:16">Vertikal 9:16 (TikTok)</option>
-      <option value="16:9">Horizontal 16:9</option>
-    </select>
+<label>Format video</label>
+<select id="format">
+<option value="9:16">Vertikal 9:16 (TikTok)</option>
+<option value="16:9">Horizontal 16:9</option>
+</select>
 
-    <label>Target durasi</label>
-    <select id="durasi">
-      <option value="180">3 menit</option>
-      <option value="60">1 menit</option>
-      <option value="300">5 menit</option>
-    </select>
+<label>Target durasi</label>
+<select id="durasi">
+<option value="180">3 menit</option>
+<option value="60">1 menit</option>
+<option value="300">5 menit</option>
+</select>
 
-    <button onclick="buatAdegan()" style="width:100%">
-      ✨ BUAT RANCANGAN ADEGAN
-    </button>
-  </div>
+<button id="buat" onclick="buatAdegan()" style="width:100%">
+✨ BUAT RANCANGAN ADEGAN
+</button>
+</div>
 
-  <div id="hasil"></div>
+<div id="hasil"></div>
 </div>
 
 <script>
-function buatAdegan(){
-  const judul=document.getElementById("judul").value.trim();
-  const skrip=document.getElementById("skrip").value.trim();
-  const gaya=document.getElementById("gaya").value;
-  const format=document.getElementById("format").value;
-  const durasi=Number(document.getElementById("durasi").value);
-  const hasil=document.getElementById("hasil");
+async function buatAdegan(){
+const judul=document.getElementById("judul").value.trim();
+const skrip=document.getElementById("skrip").value.trim();
+const gaya=document.getElementById("gaya").value;
+const format=document.getElementById("format").value;
+const durasi=document.getElementById("durasi").value;
+const hasil=document.getElementById("hasil");
+const tombol=document.getElementById("buat");
 
-  if(!skrip){
-    alert("Masukkan skrip cerita terlebih dahulu!");
-    return;
-  }
+if(!skrip){
+alert("Masukkan skrip cerita terlebih dahulu!");
+return;
+}
 
-  const kalimat=skrip
-    .replace(/\n+/g," ")
-    .match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [skrip];
+if(skrip.length>12000){
+alert("Skrip terlalu panjang. Maksimal 12.000 karakter.");
+return;
+}
 
-  const jumlah=Math.max(1,Math.ceil(durasi/12));
-  const adegan=[];
-  const perAdegan=Math.ceil(kalimat.length/jumlah);
+tombol.disabled=true;
+tombol.textContent="⏳ AI sedang bekerja...";
+hasil.textContent="Menghubungkan ke AI Cloudflare...";
 
-  for(let i=0;i<jumlah;i++){
-    const bagian=kalimat.slice(i*perAdegan,(i+1)*perAdegan);
-    if(!bagian.length) continue;
-    adegan.push(bagian.join(" ").trim());
-  }
+try{
+const response=await fetch("/api/scenes",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+title:judul,
+script:skrip,
+style:gaya,
+format:format,
+duration:durasi
+})
+});
 
-  const waktu=Math.ceil(durasi/adegan.length);
+const data=await response.json();
 
-  hasil.innerHTML="<div class='panel'><h2>🎞️ "+
-    (judul||"Rancangan Cerita")+"</h2><p class='small'>"+
-    adegan.length+" adegan · "+durasi+" detik · "+format+
-    "</p><div id='daftar'></div></div>";
+if(!response.ok||!data.success){
+throw new Error(data.error||"AI gagal membuat adegan.");
+}
 
-  const daftar=document.getElementById("daftar");
+hasil.innerHTML="";
+const panel=document.createElement("div");
+panel.className="panel";
 
-  adegan.forEach((teks,i)=>{
-    const menit=Math.floor(i*waktu/60);
-    const detik=(i*waktu)%60;
-    const prompt="Create a "+gaya+
-      " animated scene, vertical aspect ratio "+format+
-      ". Keep the same main character design throughout the story. Scene: "+teks;
+const heading=document.createElement("h2");
+heading.textContent="🎬 "+(judul||"Hasil Rancangan AI");
+panel.appendChild(heading);
 
-    const kartu=document.createElement("div");
-    kartu.className="scene";
+const info=document.createElement("p");
+info.className="small";
+info.textContent="Gaya: "+gaya+" | Format: "+format+" | Durasi target: "+(Number(durasi)/60)+" menit";
+panel.appendChild(info);
 
-    const judulAdegan=document.createElement("h3");
-    judulAdegan.textContent="Adegan "+(i+1)+" — "+
-      String(menit).padStart(2,"0")+":"+
-      String(detik).padStart(2,"0");
+const output=document.createElement("pre");
+output.textContent=typeof data.scenes==="string"?data.scenes:JSON.stringify(data.scenes,null,2);
+panel.appendChild(output);
 
-    const narasi=document.createElement("p");
-    narasi.textContent=teks;
+const salin=document.createElement("button");
+salin.textContent="Salin hasil AI";
+salin.onclick=async()=>{
+try{
+await navigator.clipboard.writeText(output.textContent);
+alert("Hasil berhasil disalin!");
+}catch(e){
+alert("Silakan salin hasil secara manual.");
+}
+};
+panel.appendChild(salin);
+hasil.appendChild(panel);
 
-    const label=document.createElement("p");
-    label.className="small";
-    label.textContent="PROMPT VISUAL AI";
-
-    const promptBox=document.createElement("textarea");
-    promptBox.value=prompt;
-    promptBox.style.minHeight="110px";
-
-    const salin=document.createElement("button");
-    salin.textContent="Salin prompt";
-    salin.onclick=()=>{
-      promptBox.select();
-      navigator.clipboard.writeText(prompt)
-        .then(()=>alert("Prompt berhasil disalin!"))
-        .catch(()=>alert("Pilih dan salin teks prompt secara manual."));
-    };
-
-    kartu.append(judulAdegan,narasi,label,promptBox,salin);
-    daftar.appendChild(kartu);
-  });
-
-  const unduh=document.createElement("button");
-  unduh.className="secondary";
-  unduh.textContent="Unduh rancangan (.txt)";
-  unduh.onclick=()=>{
-    const isi=adegan.map((a,i)=>
-      "ADEGAN "+(i+1)+"\n"+a+"\n\n"+
-      "PROMPT: "+gaya+" animation. "+a
-    ).join("\n----------------\n");
-    const blob=new Blob([isi],{type:"text/plain"});
-    const url=URL.createObjectURL(blob);
-    const link=document.createElement("a");
-    link.href=url;
-    link.download="rancangan-animasi.txt";
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-  daftar.appendChild(unduh);
+}catch(error){
+hasil.textContent="GAGAL: "+error.message;
+}finally{
+tombol.disabled=false;
+tombol.textContent="✨ BUAT RANCANGAN ADEGAN";
+}
 }
 </script>
 </body>
 </html>
-
