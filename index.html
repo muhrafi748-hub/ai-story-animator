@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI Story Animator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:20px;font-family:Arial,sans-serif;background:#101b24;color:#fff}
@@ -23,6 +24,9 @@ img{width:100%;border-radius:12px;margin-top:15px}
 .scene-card h3{color:#8de0bd}
 .scene-card a{display:block;text-align:center;margin-top:12px;color:#8de0bd;font-weight:bold}
 audio{width:100%;margin-top:12px}
+.audio-card{background:#10212a;padding:13px;border-radius:10px;margin-top:12px}
+.audio-card a{color:#8de0bd;display:inline-block;margin-top:10px}
+.upload-box{border:2px dashed #49605e;padding:20px;border-radius:12px;text-align:center;margin-top:12px}
 </style>
 </head>
 <body>
@@ -91,11 +95,49 @@ audio{width:100%;margin-top:12px}
 <a id="downloadSuara" style="display:none;color:#8de0bd;margin-top:12px" download="narasi.mp3">⬇️ UNDUH SUARA MP3</a>
 </div>
 
+<!-- FITUR UPLOAD AUDIO BARU -->
+<div class="panel">
+<h2>📁 UPLOAD AUDIO CERITA</h2>
+<p class="small">
+Upload satu ZIP berisi semua audio atau pilih beberapa file MP3/WAV sekaligus.
+</p>
+
+<div class="upload-box">
+<label for="uploadAudio">Pilih ZIP / MP3 / WAV</label>
+<input
+type="file"
+id="uploadAudio"
+accept=".zip,.mp3,.wav,audio/mpeg,audio/wav"
+multiple
+onchange="prosesUploadAudio(this.files)"
+>
+<p class="small">Format: ZIP, MP3, WAV</p>
+</div>
+
+<div id="statusUpload" class="small"></div>
+
+<h3>🎧 Daftar Audio</h3>
+<div id="daftarAudio" class="small">Belum ada audio diunggah.</div>
+
+<button onclick="urutkanAudio()" style="width:100%">
+🔢 URUTKAN AUDIO
+</button>
+
+<button onclick="downloadSemuaAudio()" style="width:100%">
+📦 UNDUH SEMUA AUDIO SEBAGAI ZIP
+</button>
+
+<button onclick="hapusSemuaAudio()" style="width:100%;background:#d77b7b">
+🗑️ HAPUS SEMUA AUDIO
+</button>
+</div>
+
 </div>
 
 <script>
 let teksRancangan = "";
 let urlSuara = "";
+let daftarFileAudio = [];
 
 async function buatAdegan(){
 const judul=document.getElementById("judul").value.trim();
@@ -234,6 +276,7 @@ tempat.innerHTML="";
 let berhasil=0;
 let gagal=0;
 
+try{
 for(let i=0;i<daftar.length;i++){
 const kartu=document.createElement("div");
 kartu.className="scene-card";
@@ -258,8 +301,10 @@ gagal++;
 }
 }
 status.textContent="Selesai! Berhasil: "+berhasil+" gambar. Gagal: "+gagal+" gambar.";
+}finally{
 tombol.disabled=false;
 tombol.textContent="✨ BUAT SEMUA GAMBAR ADEGAN";
+}
 }
 
 async function buatSuara(){
@@ -311,6 +356,193 @@ tombol.disabled=false;
 tombol.textContent="🎙️ BUAT SUARA NARASI";
 }
 }
+
+// ==================================
+// FITUR UPLOAD ZIP / MP3 / WAV
+// ==================================
+
+function bersihkanNama(nama){
+return nama.split("/").pop().split("\\").pop();
+}
+
+function tambahAudio(file){
+const nama=bersihkanNama(file.name);
+
+const sudahAda=daftarFileAudio.some(
+item=>item.nama.toLowerCase()===nama.toLowerCase()
+);
+
+if(sudahAda)return false;
+
+const url=URL.createObjectURL(file);
+
+daftarFileAudio.push({
+nama:nama,
+file:file,
+url:url
+});
+
+return true;
+}
+
+async function prosesUploadAudio(files){
+const status=document.getElementById("statusUpload");
+
+if(!files||files.length===0)return;
+
+status.textContent="⏳ Membaca file audio...";
+let jumlah=0;
+
+try{
+for(const file of Array.from(files)){
+
+if(file.size>100*1024*1024){
+status.textContent+=" File "+file.name+" terlalu besar (maksimal 100 MB per file).";
+continue;
+}
+
+if(file.name.toLowerCase().endsWith(".zip")){
+
+if(typeof JSZip==="undefined"){
+throw new Error("Library ZIP gagal dimuat. Periksa koneksi internet.");
+}
+
+const zip=await JSZip.loadAsync(file);
+
+const entries=Object.values(zip.files).filter(
+entry=>!entry.dir&&/\.(mp3|wav)$/i.test(entry.name)
+);
+
+for(const entry of entries){
+const blob=await entry.async("blob");
+
+const nama=bersihkanNama(entry.name);
+
+const audioFile=new File(
+[blob],
+nama,
+{type:nama.toLowerCase().endsWith(".wav")?"audio/wav":"audio/mpeg"}
+);
+
+if(tambahAudio(audioFile))jumlah++;
+}
+}
+else if(/\.(mp3|wav)$/i.test(file.name)){
+if(tambahAudio(file))jumlah++;
+}
+}
+
+urutkanAudio();
+status.textContent="✅ Berhasil menambahkan "+jumlah+" file audio.";
+
+}catch(error){
+status.textContent="GAGAL: "+error.message;
+}
+
+document.getElementById("uploadAudio").value="";
+}
+
+function urutkanAudio(){
+daftarFileAudio.sort((a,b)=>{
+return a.nama.localeCompare(b.nama,undefined,{
+numeric:true,
+sensitivity:"base"
+});
+});
+
+tampilkanDaftarAudio();
+}
+
+function tampilkanDaftarAudio(){
+const tempat=document.getElementById("daftarAudio");
+tempat.innerHTML="";
+
+if(daftarFileAudio.length===0){
+tempat.textContent="Belum ada audio diunggah.";
+return;
+}
+
+daftarFileAudio.forEach((item,index)=>{
+
+const kartu=document.createElement("div");
+kartu.className="audio-card";
+
+const judul=document.createElement("strong");
+judul.textContent=(index+1)+". "+item.nama;
+kartu.appendChild(judul);
+
+const audio=document.createElement("audio");
+audio.controls=true;
+audio.src=item.url;
+kartu.appendChild(audio);
+
+const download=document.createElement("a");
+download.href=item.url;
+download.download=item.nama;
+download.textContent="⬇️ Unduh audio";
+kartu.appendChild(download);
+
+tempat.appendChild(kartu);
+});
+
+const total=document.createElement("p");
+total.className="small";
+total.textContent="Total: "+daftarFileAudio.length+" file audio.";
+tempat.appendChild(total);
+}
+
+async function downloadSemuaAudio(){
+if(daftarFileAudio.length===0){
+alert("Belum ada audio!");
+return;
+}
+
+if(typeof JSZip==="undefined"){
+alert("Library ZIP belum tersedia. Periksa koneksi internet.");
+return;
+}
+
+const tombol=event?.currentTarget;
+if(tombol)tombol.disabled=true;
+
+try{
+const zip=new JSZip();
+
+for(const item of daftarFileAudio){
+zip.file(item.nama,item.file);
+}
+
+const blob=await zip.generateAsync({
+type:"blob",
+compression:"DEFLATE"
+});
+
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
+a.href=url;
+a.download="semua-audio-cerita.zip";
+a.click();
+
+setTimeout(()=>URL.revokeObjectURL(url),3000);
+
+}catch(error){
+alert("Gagal membuat ZIP: "+error.message);
+}finally{
+if(tombol)tombol.disabled=false;
+}
+}
+
+function hapusSemuaAudio(){
+if(!confirm("Hapus semua audio yang sudah diunggah?"))return;
+
+daftarFileAudio.forEach(item=>URL.revokeObjectURL(item.url));
+daftarFileAudio=[];
+
+tampilkanDaftarAudio();
+
+document.getElementById("statusUpload").textContent="Semua audio telah dihapus.";
+}
 </script>
+
 </body>
 </html>
