@@ -5,14 +5,14 @@ export async function onRequestPost({ request }) {
 
     if (!text) {
       return Response.json(
-        { success: false, error: "Teks narasi masih kosong." },
+        { success: false, error: "Teks kosong." },
         { status: 400 }
       );
     }
 
     if (text.length > 500) {
       return Response.json(
-        { success: false, error: "Maksimal 500 karakter per permintaan." },
+        { success: false, error: "Maksimal 500 karakter." },
         { status: 400 }
       );
     }
@@ -24,24 +24,41 @@ export async function onRequestPost({ request }) {
       },
       body: JSON.stringify({
         model: "piper",
-        text: text,
         voice: "id_ID-news_tts-medium",
-        language: "id",
-        format: "mp3"
+        text: text
       })
     });
+
+    const contentType = response.headers.get("content-type") || "";
 
     if (!response.ok) {
       const error = await response.text();
       return Response.json(
-        { success: false, error: error },
+        { success: false, error },
         { status: response.status }
       );
     }
 
-    return new Response(response.body, {
+    if (!contentType.includes("audio")) {
+      const error = await response.text();
+      return Response.json(
+        { success: false, error: "API tidak mengembalikan audio: " + error },
+        { status: 502 }
+      );
+    }
+
+    const audio = await response.arrayBuffer();
+
+    if (audio.byteLength < 1000) {
+      return Response.json(
+        { success: false, error: "Audio kosong atau terlalu kecil." },
+        { status: 502 }
+      );
+    }
+
+    return new Response(audio, {
       headers: {
-        "Content-Type": "audio/mpeg",
+        "Content-Type": contentType,
         "Content-Disposition": "attachment; filename=narasi.mp3"
       }
     });
